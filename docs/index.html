@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<!-- The page may load files only from its own server and cannot send requests anywhere else. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="description" content="Explainable log anomaly detection that runs in the browser.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath fill='%23111' d='M0 0h16v16H0z'/%3E%3Cpath fill='%23999' d='M2 3h3v10H2zM11 3h3v10h-3z'/%3E%3Cpath fill='%23ffe600' d='M6.500 3h3v10h-3z'/%3E%3C/svg%3E">
+<title>Straylog log analysis</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="vendor/katex.min.css">
+<style>
+@font-face{font-family:'Hanken Grotesk';font-weight:100 900;font-display:swap;src:url(vendor/fonts/hanken-grotesk-latin-ext-wght-normal.woff2) format('woff2');unicode-range:U+20,U+A0,U+100-130,U+132-151,U+154-17E,U+18F,U+192,U+19D,U+1A0-1A1,U+1AF-1B0,U+1CD-1D4,U+1E6-1E7,U+1EA-1EB,U+1FA-1FF,U+218-21B,U+232-233,U+237,U+259,U+272,U+2C7,U+2DD,U+2F5-2F6,U+300-301,U+303-304,U+308-309,U+323,U+1E20-1E21,U+1E44-1E45,U+1E80-1E85,U+1E9E,U+1EF2-1EF9,U+2020,U+20AB,U+20B1,U+20B3-20B4,U+20B8,U+20BD}
+@font-face{font-family:'Hanken Grotesk';font-weight:100 900;font-display:swap;src:url(vendor/fonts/hanken-grotesk-latin-wght-normal.woff2) format('woff2');unicode-range:U+20-7E,U+A0-FF,U+131,U+152-153,U+2C6,U+2DA,U+2DC,U+300-301,U+303-304,U+308-309,U+323,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+2044,U+20AC,U+2122,U+2212,U+2215}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#1a1a19);--ink:light-dark(#111,#f2f2ee);--dim:light-dark(#5c5c58,#aaaaa3);--plane:light-dark(#ecece8,#262624);--rule:light-dark(#d8d8d4,#3a3a37);--y:#ffe600}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:20px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Hanken Grotesk',system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+h1,h2,h3,p{margin:0}h1,h2{font-weight:500;line-height:1.08;letter-spacing:-.02em;text-wrap:balance}
+h1{font-size:clamp(30px,4.6vw,50px)}h2{font-size:clamp(26px,3.4vw,38px);margin-bottom:12px}h3{font-size:18px;font-weight:700;line-height:1.3}
+.dim{color:var(--dim)}.lead{max-width:66ch}small{font-size:14px}a{color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;min-height:44px;border:0;background:none}
+:focus-visible{outline:3px solid var(--y);outline-offset:2px;box-shadow:0 0 0 2px #111}
+pre,.scroll{overflow-x:auto}code,.mono{font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13px;overflow-wrap:anywhere}
+mark{background:var(--y);color:#111;padding:0 .2em}[hidden]{display:none!important}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+#hero{background:#111;color:#f4f4f0;padding-block:20px 28px;--rule:#3a3a37;--dim:#b4b4ac}
+.top{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;justify-content:space-between;margin-bottom:22px}
+.top b{font-size:20px;letter-spacing:-.02em}
+#lang{padding:0 4px;color:var(--dim);text-decoration:underline;text-underline-offset:3px}
+.tabs{margin-left:auto;display:flex;gap:2px;max-width:100%}.tabs button{padding:0 10px;white-space:nowrap;color:var(--dim);border-bottom:2px solid transparent}.tabs button[aria-selected=true]{color:#fff;border-color:#fff}
+@media(max-width:560px){#lang{order:1}.tabs{order:2;margin:0 0 0 -10px}}
+#sub{margin-top:10px;color:var(--dim);max-width:70ch}
+#wall{display:block;width:100%;margin-top:22px;cursor:pointer;touch-action:manipulation}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;margin-top:16px}
+.ctl label{flex:1 1 300px;max-width:520px}.ctl output{font-weight:700}
+input[type=range]{width:100%;height:32px;accent-color:#fff;display:block}
+#own{margin-top:22px;display:grid;gap:12px}
+#own textarea{width:100%;height:170px;background:#1d1d1c;border:1px solid #55554f;border-radius:4px;padding:12px;font:13px/1.5 ui-monospace,Menlo,monospace;font-size:16px;color:#f4f4f0;resize:vertical}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+.btn{background:#f4f4f0;color:#111;font-weight:700;padding:0 18px;border-radius:4px}.btn.q{background:none;color:inherit;border:1px solid #77776f;font-weight:500}
+select{height:44px;background:#1d1d1c;border:1px solid #55554f;border-radius:4px;padding:0 10px;color:#f4f4f0}
+.drag{outline:2px dashed #f4f4f0;outline-offset:6px}
+#msg{color:#f4f4f0}
+</style>
+<header id="hero" class="band"><div class="in">
+ <div class="top"><b>Straylog</b><div class="tabs" role="tablist">
+  <button role="tab" data-s="hdfs" id="t-hdfs">HDFS test</button><button role="tab" data-s="ssh" id="t-ssh">SSH attack</button><button role="tab" data-s="own" id="t-own">Your log</button></div><button id="lang" lang="tr">Türkçe</button></div>
+ <h1 id="find">Anomalous sessions in log records</h1>
+ <p id="sub">Loading the model…</p>
+ <div id="own" hidden>
+  <label for="paste">Paste log lines or choose a file. Data never leaves the browser.</label>
+  <textarea id="paste" spellcheck="false" placeholder="syslog, Apache/Nginx access log, sshd, HDFS or any log with ISO dates"></textarea>
+  <div class="row"><button class="btn" id="run">Inspect</button><button class="btn q" id="pick">Choose file</button><input type="file" id="file" hidden accept=".log,.txt,.csv,text/*">
+  <label for="key">Group by</label><select id="key"><option value="">Automatic</option><option value="ip">IP address</option><option value="pid">Process</option><option value="blk">HDFS block</option><option value="time">Time window</option></select></div>
+  <p id="msg" role="status"></p></div>
+ <canvas id="wall" role="img" aria-label="Each column is a session, each cell an event. Yellow cells are the source of the anomaly."></canvas>
+ <div class="ctl" id="ctl"><label for="alpha"><span id="al">Accepted false alarm rate</span>: <output id="ao"></output><input type="range" id="alpha" min="0" max="100" step="1" value="50"></label><p id="score" class="dim"></p></div>
+</div></header>
+
+<style>
+#work{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:32px 56px}
+#list{max-height:760px;overflow-y:auto;border-top:1px solid var(--rule)}
+#list button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 10px;width:100%;text-align:left;padding:9px 10px;border-bottom:1px solid var(--rule)}
+#list button[aria-current=true]{background:var(--plane)}#list b{font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#list i{grid-column:1/-1;height:5px;margin-top:5px;background:var(--rule)}#list i::before{content:"";display:block;height:100%;width:var(--w);background:var(--ink)}
+#list .on i::before{background:var(--y);box-shadow:inset 0 0 0 1px #111}
+#why{font-size:clamp(20px,2.3vw,26px);line-height:1.35;letter-spacing:-.01em;margin:10px 0 18px;text-wrap:pretty}
+#why li{margin-bottom:8px}#why ul{margin:8px 0 0;padding-left:1.1em}
+.sec{border-top:1px solid var(--rule);padding-top:16px;margin-top:26px}.sec h3{margin-bottom:4px}
+.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin-top:12px}.bar i{grid-column:1/-1;height:12px;background:var(--plane)}.bar i::before{content:"";display:block;height:100%;width:var(--w);background:var(--ink)}.bar.hot i::before{background:var(--y);box-shadow:inset 0 0 0 1.5px #111}
+.bar small{grid-column:1/-1;color:var(--dim)}
+#flow{list-style:none;padding:0;margin:12px 0 0}#flow li{display:grid;grid-template-columns:2.6em minmax(0,1fr) minmax(60px,22%);gap:10px;align-items:center;padding:5px 6px;border-bottom:1px solid var(--rule)}
+#flow li.hot{background:var(--y);color:#111}#flow i{height:8px}#flow i::before{content:"";display:block;height:100%;width:var(--w);background:currentColor}#flow .n{color:var(--dim)}#flow .hot .n{color:#111}
+#raw{max-height:340px;overflow:auto;background:var(--plane);padding:12px;margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+.tag{display:inline-block;border:1px solid currentColor;border-radius:3px;padding:0 7px;font-size:14px}
+#rules p{margin-top:8px}.out{border:1px solid var(--rule);border-radius:4px;padding:0 16px}
+@media(max-width:820px){#work{grid-template-columns:minmax(0,1fr)}#list{max-height:290px}}
+</style>
+<main class="band"><div class="in" id="work">
+ <section><h3 id="lh">Sessions</h3><small class="dim" id="ls">Most unusual first</small><div id="list" style="margin-top:10px"></div></section>
+ <section id="detail" aria-live="polite">
+  <div class="row"><span class="mono" id="did"></span><span class="tag" id="verdict"></span><span class="tag" id="truth"></span></div>
+  <div id="why"></div>
+  <button class="out" id="copy">Copy explanation</button>
+  <div class="sec" id="rules"><h3>Known attack patterns</h3><small class="dim">A rule layer separate from the model. Codes link to MITRE ATT&amp;CK techniques.</small><div id="rl"></div></div>
+  <div class="sec"><h3>Events behind the score</h3><small class="dim" id="cs"></small><div id="contrib"></div></div>
+  <div class="sec" id="fs"><h3>Session flow</h3><small class="dim">The bar shows how surprising a step is compared with normal data. Yellow rows cross the alert limit.</small><ol id="flow"></ol></div>
+  <div class="sec" id="rs"><h3>Raw lines</h3><small class="dim">Lines of the template that adds most to the score are marked</small><pre id="raw" class="mono"></pre></div>
+ </section></div></main>
+
+<style>
+#proof{background:var(--plane)}.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px 40px;margin:28px 0 36px}
+.nums b{display:block;font-size:clamp(34px,5.4vw,64px);font-weight:500;line-height:1;letter-spacing:-.03em;margin-bottom:8px}
+.two{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:36px 56px}
+.seg{display:flex;flex-wrap:wrap;gap:4px;margin:10px 0}.seg button{padding:0 14px;border:1px solid var(--rule);border-radius:4px}.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:right;padding:10px 0 10px 12px;border-bottom:1px solid light-dark(#cfcfca,#44443f);font-size:15px}th:first-child,td:first-child{text-align:left;padding-left:0}th{font-weight:500;color:var(--dim)}tbody tr:first-child td{font-weight:700}
+#cal{width:100%;height:320px;display:block}#cal text{font-size:13px;fill:var(--ink)}
+@media(max-width:820px){.two{grid-template-columns:minmax(0,1fr)}}@media(max-width:560px){.nums{grid-template-columns:minmax(0,1fr)}th,td{font-size:13px;padding-left:8px}}
+</style>
+<section id="proof" class="band"><div class="in">
+ <h2>Tested on half a million sessions</h2>
+ <p class="lead" id="pl"></p><div class="nums" id="nums"></div>
+ <div class="two"><div><h3>Comparison with the same calibration</h3><div class="seg" id="seg" role="group" aria-label="False alarm limit"></div>
+ <table><thead><tr><th>Method<th>Recall<th>Precision<th>F1</tr></thead><tbody id="tb"></tbody></table>
+ <p class="dim" style="margin-top:12px"><small>Isolation Forest is trained on normal data only, so it cannot react to event types it never saw. The best of three settings on the test set is shown.</small></p><p class="dim" style="margin-top:8px"><small id="dl"></small></p></div>
+ <div><h3>The false alarm guarantee holds</h3><small class="dim">Mean of 200 random trials, each with 1,000 calibration sessions. Points should not rise above the line.</small><svg id="cal" role="img" aria-label="Requested and measured false alarm rate"></svg></div></div>
+</div></section>
+
+<style>
+#math ol{list-style:none;padding:0;margin:30px 0 0}#math li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:10px 56px;padding:26px 0;border-top:1px solid var(--rule)}
+#math li p{margin-top:6px;max-width:58ch}.eq{overflow-x:auto;overflow-y:hidden;font-size:17px}.eq .katex-display{margin:.5em 0;text-align:left}.eq .katex-display>.katex{text-align:left}.live{margin-top:6px;font-variant-numeric:tabular-nums}
+@media(max-width:820px){#math li{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="math" class="band"><div class="in"><h2>The mathematics behind it</h2><p class="lead dim" id="ml"></p>
+<ol>
+<li><div><h3>A session becomes a vector</h3><p>Occurrences of each event type are counted, then scaled by the mean and deviation of normal data.</p></div><div><div class="eq">$$z_j=\frac{x_j-\mu_j}{\sigma_j}$$</div><div class="eq">$$x\in\mathbb{N}^{30}$$</div></div></li>
+<li><div><h3>Normal behaviour is a subspace</h3><p>The eigenvectors of the covariance matrix show how events rise and fall together. The first <span id="kk">4</span> directions, which carry 95 percent of the variance, form the normal subspace. The part that falls outside it is the anomaly.</p></div><div><div class="eq">$$r=(I-P_kP_k^{\top})\,z$$</div><div class="eq">$$\mathrm{SPE}=\lVert r\rVert^2=\sum_j r_j^2$$</div><p class="live" id="l1"></p></div></li>
+<li><div><h3>The explanation is the score itself</h3><p>The score is a sum over events, so the share of each event is exact and no extra model is needed. The difference from the nearest normal pattern tells what change would make the session normal.</p></div><div><div class="eq">$$c_j=\frac{r_j^2}{\sum_i r_i^2}$$</div><div class="eq">$$n^{*}=\arg\min_{n\in\mathcal N}\lVert x-n\rVert_1$$</div></div></li>
+<li><div><h3>Order is tracked with a Markov chain</h3><p>Events can arrive in the wrong order even when their counts are normal. The most surprising transition gives the second score.</p></div><div><div class="eq">$$s=\max_t\,-\log\frac{N_{e_{t-1}e_t}+0{,}1}{\sum_b N_{e_{t-1}b}+0{,}1\cdot 31}$$</div><p class="live" id="l2"></p></div></li>
+<li><div><h3>The score becomes a guaranteed probability</h3><p>The conformal p-value compares the score with normal sessions not used in training. If a new session comes from the same source, the false alarm rate does not exceed α on average, whatever the distribution.</p></div><div><div class="eq">$$p=\frac{1+\#\{i:s_i\ge s\}}{n+1}$$</div><div class="eq">$$p=\min(1,\,2\min(p_1,p_2))$$</div><div class="eq">$$\Pr(p\le\alpha)\le\alpha$$</div><p class="live" id="l3"></p></div></li>
+<li><div><h3>Unlabelled logs are ranked</h3><p>The SSH example and uploaded logs have no training data. Each source is compared with the others using robust statistics. The result is a review order, and the guarantee above does not apply.</p></div><div><div class="eq">$$y_j=\log_2(1+x_j)$$</div><div class="eq">$$z_j=\frac{\big(y_j-\operatorname{med}_j\big)_+}{\max(1{,}4826\,\mathrm{MAD}_j,\;0{,}5)}$$</div><div class="eq">$$S=\sum_j w_j z_j^2$$</div><div class="eq">$$w_j=1+\log\frac{1+n}{1+\mathrm{df}_j}$$</div></div></li>
+</ol></div></section>
+
+<section class="band" style="background:#111;color:#f4f4f0;--dim:#b4b4ac"><div class="in two"><div><h2>Limits</h2>
+<p class="lead" id="lim1"></p><p class="lead" style="margin-top:12px" id="lim2"></p>
+<p class="lead" style="margin-top:12px">The guarantee relies on new data resembling the calibration data. Recalibration is needed after system updates or when behaviour drifts.</p></div>
+<div><h3>Data and sources</h3><p class="dim" style="margin-top:8px"><a href="https://github.com/logpai/loghub">Loghub</a> (Zhu et al., ISSRE 2023): HDFS and OpenSSH records. HDFS event sequences from the <a href="https://github.com/wuyifan18/DeepLog">DeepLog implementation</a>. Labels from Xu et al., SOSP 2009. Template extraction follows the Drain approach (He et al., ICWS 2017).</p></div></div></section>
+<script src="engine.js"></script>
+<script src="text.js"></script>
+<script defer src="vendor/katex.min.js"></script>
+<script defer src="vendor/auto-render.min.js"></script>
+<script defer src="app.js"></script>
+</body></html>

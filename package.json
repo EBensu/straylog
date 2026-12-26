@@ -1,0 +1,11 @@
+{
+  "name": "straylog",
+  "version": "1.2.1",
+  "description": "Explainable log anomaly detection for the browser and the command line",
+  "license": "MIT",
+  "private": true,
+  "bin": { "straylog": "bin/straylog.js" },
+  "files": ["bin", "docs/engine.js", "docs/text.js", "docs/data/model.json"],
+  "scripts": { "test": "node --test tests/*.test.js", "start": "python -m http.server -d docs" },
+  "engines": { "node": ">=20" }
+}
